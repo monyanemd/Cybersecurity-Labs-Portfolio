@@ -1,0 +1,53 @@
+=== Install Fail2ban ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo apt install -y fail2ban
+sudo systemctl status fail2ban --no-pager
+Active: active (running) since Tue 2026-12-01 19:53:54 UTC
+Main PID: 46099 (fail2ban-server)
+Dec 01 19:53:55 ubuntu-pm03-rebuild fail2ban-server[46099]: Server ready
+
+=== Configure jail.local for SSH protection ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo bash -c 'cat > /etc/fail2ban/jail.local << INNER
+[sshd]
+enabled = true
+port = ssh
+filter = sshd
+logpath = /var/log/auth.log
+maxretry = 5
+bantime = 600
+findtime = 600
+INNER'
+sudo systemctl restart fail2ban
+Tue Dec  1 07:54:27 PM UTC 2026
+(restart succeeded cleanly; journalctl -u fail2ban confirmed no errors, only an initial
+timing-race false alarm from checking status before the restart had fully settled)
+
+=== Verify jail status ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo fail2ban-client status sshd
+Tue Dec  1 07:56:07 PM UTC 2026
+Status for the jail: sshd
+|- Filter
+|  |- Currently failed: 0
+|  |- Total failed:     0
+|  `- Journal matches:  _SYSTEMD_UNIT=ssh.service + _COMM=sshd
+`- Actions
+   |- Currently banned: 0
+   |- Total banned:     0
+   `- Banned IP list:
+
+NOTE: configured logpath was /var/log/auth.log, but this Ubuntu Server image does not
+populate that file by default (journald-only logging) — fail2ban's backend=auto setting
+gracefully fell back to reading SSH auth events directly from the systemd journal instead
+(_SYSTEMD_UNIT=ssh.service), which is the correct modern behavior, not a misconfiguration.
+
+NOT deliberately tested with real failed logins: Fail2ban bans by source IP (unlike
+faillock's per-account lockout), so triggering real failures from the Kali Analyst box
+would ban that box's own IP and cut off the SSH access needed for the rest of this lab.
+Jail is confirmed configured, enabled, and actively watching (0 failed / 0 banned is the
+expected baseline state with no attack activity).
+
+=== Result ===
+Fail2ban installed, active, jail "sshd" enabled and watching live SSH auth events via
+journald backend. maxretry=5, bantime=600s, findtime=600s.

@@ -1,0 +1,55 @@
+=== Network rejoin (carried forward from Task 1) ===
+Rebuilt server already confirmed joined to the lab network (192.168.56.109, Host-only adapter
+enp0s8) and reachable via SSH from Kali Analyst — see Task 1 evidence. No further action needed
+for network rejoin itself.
+
+=== Per-role access test ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+echo "Lehakoe write test" | sudo -u Lehakoe tee /mnt/clientdata/lehakoe_access_test.txt
+echo "Bokamoso write test" | sudo -u Bokamoso tee /mnt/clientdata/bokamoso_access_test.txt
+echo "Botlhokoa write test" | sudo -u Botlhokoa tee /mnt/clientdata/botlhokoa_access_test.txt
+Tue Dec  1 08:20:57 PM UTC 2026
+Lehakoe write test
+Bokamoso write test
+/mnt/clientdata/botlhokoa_access_test.txt: Permission denied (os error 13)
+Botlhokoa write test
+
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo -u Botlhokoa cat /mnt/clientdata/client1.txt
+cat /mnt/clientdata/client1.txt
+Tue Dec  1 08:21:19 PM UTC 2026
+Client Record 1 (restored post-incident - pre-tamper original unrecoverable, see Lab 8 Task 4 finding)
+cat: /mnt/clientdata/client1.txt: Permission denied
+
+=== Results against design ===
+| User      | ACL design | Write test | Read test |
+|-----------|-----------|------------|-----------|
+| Lehakoe   | rwx (owner)| succeeded | (implicit, owner) |
+| Bokamoso  | rwx (ACL) | succeeded | (implicit, rwx covers read) |
+| Botlhokoa | r-x (ACL) | DENIED (correct)| succeeded (correct) |
+| denny (outsider) | none | n/a | DENIED (correct) |
+All four results match the access-control design exactly — no unexpected access, no unexpected denial.
+
+=== Confirm logs reach Kali Analyst (tied to this task's own activity, not a generic test) ===
+kali@kali:~$ date -u
+sudo find /var/log/remote/ubuntu-pm03-rebuild/ -newer /var/log/remote/kali -name "*.log"
+sudo grep -h "sudo" /var/log/remote/ubuntu-pm03-rebuild/*.log | tail -20
+Tue Dec  1 08:21:59 PM UTC 2026
+(file listing: systemd.log, CRON.log, denny.log, kernel.log, rsyslogd.log, sudo.log,
+systemd-logind.log, 55-scsi-sg3_id.rules.log, systemd-udevd.log, sshd-session.log)
+
+2026-12-01T20:20:57+02:00 ubuntu-pm03-rebuild sudo: pam_unix(sudo:session): session opened for user Lehakoe(uid=1001) by denny(uid=1000)
+2026-12-01T20:20:57+02:00 ubuntu-pm03-rebuild sudo: denny : TTY=/dev/pts/0 ; PWD=/home/denny ; USER=Lehakoe ; COMMAND=/usr/bin/tee /mnt/clientdata/lehakoe_access_test.txt
+2026-12-01T20:20:57+02:00 ubuntu-pm03-rebuild sudo: pam_unix(sudo:session): session opened for user Bokamoso(uid=1002) by denny(uid=1000)
+2026-12-01T20:20:57+02:00 ubuntu-pm03-rebuild sudo: denny : TTY=/dev/pts/0 ; PWD=/home/denny ; USER=Bokamoso ; COMMAND=/usr/bin/tee /mnt/clientdata/bokamoso_access_test.txt
+2026-12-01T20:20:57+02:00 ubuntu-pm03-rebuild sudo: pam_unix(sudo:session): session opened for user Botlhokoa(uid=1003) by denny(uid=1000)
+2026-12-01T20:20:57+02:00 ubuntu-pm03-rebuild sudo: denny : TTY=/dev/pts/0 ; PWD=/home/denny ; USER=Botlhokoa ; COMMAND=/usr/bin/tee /mnt/clientdata/botlhokoa_access_test.txt
+2026-12-01T20:21:19+02:00 ubuntu-pm03-rebuild sudo: pam_unix(sudo:session): session opened for user Botlhokoa(uid=1003) by denny(uid=1000)
+2026-12-01T20:21:19+02:00 ubuntu-pm03-rebuild sudo: denny : TTY=/dev/pts/0 ; PWD=/home/denny ; USER=Botlhokoa ; COMMAND=/usr/bin/cat /mnt/clientdata/client1.txt
+
+=== Result ===
+Server is fully commissioned and reconnected: joined to the lab network (confirmed Task 1), per-role
+access matches the designed ACL exactly for all three roles plus a denied outsider, and every single
+access-test command performed in this task shows up correctly attributed and timestamped in Kali
+Analyst's forwarded sudo.log — confirming the full chain (server -> rsyslog -> Kali) is live for real
+activity, not just a synthetic test message.

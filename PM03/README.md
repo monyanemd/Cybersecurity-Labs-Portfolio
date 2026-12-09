@@ -14,7 +14,8 @@ Practical work that builds a small Linux environment, monitors it, plans for inc
 | [Lab 6](Lab-6-Investigation/README.md) | Incident Investigation | Completed |
 | [Lab 7](Lab-7-Containment/README.md) | Containment | Completed |
 | [Lab 8](Lab-8-Remediation/README.md) | Remediation | Completed with open findings |
-| Labs 9–10 | | Not yet published |
+| [Lab 9](Lab-9-Rebuild-Restore-Communicate/README.md) | Rebuild, Restore and Communicate | Published as it stands; not yet reviewed |
+| [Lab 10](Lab-10-Close-Out-and-Improve/README.md) | Close Out and Improve | In progress (Tasks 1 to 4 published) |
 
 ## Skills shown
 

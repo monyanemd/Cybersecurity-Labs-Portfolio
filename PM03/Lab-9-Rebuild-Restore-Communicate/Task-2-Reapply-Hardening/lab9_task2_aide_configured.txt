@@ -1,0 +1,49 @@
+=== Install AIDE and build baseline database ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo apt install -y aide aide-common
+(Postfix config dialog appeared as a dependency of aide-common — selected "No configuration",
+since no mail server is needed for this lab; matches scope of original build)
+sudo aideinit
+Running aide --init...
+[... full-filesystem hash scan, 164,638 entries, ~13-20 min CPU-bound work ...]
+
+=== Confirm baseline was written and auto-activated ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo ls -la /var/lib/aide/
+Tue Dec  1 07:35:49 PM UTC 2026
+-rw-------  1 root  root  39902482 Dec  1 19:28 aide.db
+-rw-------  1 _aide _aide 39902482 Dec  1 19:28 aide.db.new
+(Debian/Ubuntu aideinit wrapper auto-copies aide.db.new to aide.db — baseline already
+active, matching file size and timestamp confirm this.)
+
+=== Detection test ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo touch /etc/aide_test_file
+sudo aide --config=/etc/aide/aide.conf --check
+Tue Dec  1 07:37:53 PM UTC 2026
+AIDE found differences between database and filesystem!!
+
+Summary:
+  Total number of entries:      164638
+  Added entries:                1
+  Removed entries:              6
+  Changed entries:              5
+
+Added entries:
+f++++++++++++++++++: /etc/aide_test_file
+
+(Removed/Changed entries are benign noise: LVM/udev device-mapper symlinks that regenerate
+on boot, and log files — aideinit's own log, audit.log, sysstat — that changed size simply
+because they were being actively written to during the ~13-minute scan window. Not real
+integrity findings.)
+
+End timestamp: 2026-12-01 19:51:08 +0000 (run time: 13m 14s)
+
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo rm /etc/aide_test_file
+Tue Dec  1 07:52:39 PM UTC 2026
+
+=== Result ===
+AIDE installed, baseline database built and active (164,638 entries). Detection verified:
+a deliberately created test file (/etc/aide_test_file) was correctly flagged as an "Added
+entry" on the next check. Test file removed after verification.

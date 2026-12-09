@@ -1,0 +1,99 @@
+=== apt update && apt upgrade -y ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo apt update && sudo apt upgrade -y
+Tue Dec  1 06:10:22 PM UTC 2026
+Get:1 http://security.ubuntu.com/ubuntu resolute-security InRelease [137 kB]
+Get:2 http://security.ubuntu.com/ubuntu resolute-security/main amd64 Packages [767 kB]
+Get:3 http://security.ubuntu.com/ubuntu resolute-security/universe amd64 Packages [230 kB]
+Hit:4 http://za.archive.ubuntu.com/ubuntu resolute InRelease
+Hit:5 http://za.archive.ubuntu.com/ubuntu resolute-updates InRelease
+Hit:6 http://za.archive.ubuntu.com/ubuntu resolute-backports InRelease
+Fetched 1,135 kB in 11s (98.9 kB/s)
+52 packages can be upgraded. Run 'apt list --upgradable' to see them.
+The following packages were automatically installed and are no longer required:
+  libflashrom1             linux-headers-7.0.0-30-generic
+  libftdi1-2               linux-image-unsigned-7.0.0-30-generic
+  libjcat1                 linux-main-modules-zfs-7.0.0-30-generic
+  libjson-glib-1.0-0       linux-modules-7.0.0-30-generic
+  libjson-glib-1.0-common  linux-tools-7.0.0-30
+  linux-headers-7.0.0-30   linux-tools-7.0.0-30-generic
+Use 'sudo apt autoremove' to remove them.
+
+Upgrading:
+  base-files           python3-distupgrade
+  distro-info          python3-netplan
+  dmidecode            python3-software-properties
+  fwupd                snapd
+  git                  software-properties-common
+  git-man              systemd
+  libaudit-common      systemd-cryptsetup
+  libaudit1            systemd-resolved
+  libflashrom1         systemd-sysv
+  libfwupd3            thermald
+  libnetplan1          tmux
+  libnss-systemd       ubuntu-drivers-common
+  libopeniscsiusr      ubuntu-kernel-accessories
+  libpam-systemd       ubuntu-minimal
+  libsystemd-shared    ubuntu-pro-client
+  libsystemd0          ubuntu-pro-client-l10n
+  libudev1             ubuntu-release-upgrader-core
+  mdadm                ubuntu-server
+  motd-news-config     ubuntu-server-minimal
+  netplan-generator    ubuntu-standard
+  netplan.io           udev
+  open-iscsi           vim
+  open-vm-tools        vim-common
+  python-apt-common    vim-runtime
+  python3-apt          vim-tiny
+  python3-distro-info  xxd
+
+Summary:
+  Upgrading: 52, Installing: 0, Removing: 0, Not Upgrading: 0
+2 standard LTS security updates
+  Download size: 67.7 MB
+  Freed space: 57.4 MB
+
+Fetched 67.7 MB in 37s (1,832 kB/s)
+
+[... package unpack/configure trace omitted for brevity, full detail in original session ...]
+
+Found linux image: /boot/vmlinuz-7.0.0-44-generic
+Found initrd image: /boot/initrd.img-7.0.0-44-generic
+Found linux image: /boot/vmlinuz-7.0.0-30-generic
+Found initrd image: /boot/initrd.img-7.0.0-30-generic
+
+update-initramfs: Generating /boot/initrd.img-7.0.0-44-generic
+
+Scanning processes...
+Scanning candidates...
+Scanning linux images...
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+ systemctl restart cron.service multipathd.service polkit.service rsyslog.service ssh.service udisks2.service upower.service
+
+Service restarts being deferred:
+ systemctl restart ModemManager.service
+ /etc/needrestart/restart.d/dbus.service
+ systemctl restart networkd-dispatcher.service
+ systemctl restart systemd-logind.service
+ systemctl restart unattended-upgrades.service
+
+No containers need to be restarted.
+
+User sessions running outdated binaries:
+ denny @ session #1: login[1076]
+ denny @ session #3: apt[2122], bash[1488], sshd-session[1429],
+  sudo[2119,2121]
+ denny @ user manager: (sd-pam)[1360]
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+denny@ubuntu-pm03-rebuild:~$
+
+=== post-upgrade verification ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo apt list --upgradable
+Tue Dec  1 06:28:47 PM UTC 2026
+denny@ubuntu-pm03-rebuild:~$
+(no packages listed — upgrade fully applied, nothing outstanding)

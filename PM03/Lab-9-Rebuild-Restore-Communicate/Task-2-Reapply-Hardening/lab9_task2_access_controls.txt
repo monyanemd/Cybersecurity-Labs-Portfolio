@@ -1,0 +1,46 @@
+=== Create users and groups (matching original Lab 1 structure) ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo groupadd managers
+sudo groupadd analysts
+sudo useradd -m -G managers -s /bin/bash Lehakoe
+sudo useradd -m -G analysts -s /bin/bash Bokamoso
+sudo useradd -m -G analysts -s /bin/bash Botlhokoa
+id Lehakoe
+id Bokamoso
+id Botlhokoa
+Tue Dec  1 06:52:57 PM UTC 2026
+uid=1001(Lehakoe) gid=1003(Lehakoe) groups=1003(Lehakoe),1001(managers)
+uid=1002(Bokamoso) gid=1004(Bokamoso) groups=1004(Bokamoso),1002(analysts)
+uid=1003(Botlhokoa) gid=1005(Botlhokoa) groups=1005(Botlhokoa),1002(analysts)
+
+NOTE: UIDs for Bokamoso/Botlhokoa are swapped relative to the original server's record
+(lab1-progress.md: Bokamoso 1003, Botlhokoa 1002) — not significant; group membership
+and folder permissions are identical to the original design, which is what's assessed.
+
+=== Create client-data folder with matching ownership/permissions ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo mkdir -p /srv/clientdata
+sudo chown Lehakoe:managers /srv/clientdata
+sudo chmod 770 /srv/clientdata
+sudo apt install -y acl
+sudo setfacl -m u:Bokamoso:rwx /srv/clientdata
+sudo setfacl -m u:Botlhokoa:rx /srv/clientdata
+getfacl /srv/clientdata
+Tue Dec  1 06:54:08 PM UTC 2026
+(acl package not present on fresh install — installed via apt)
+
+# file: srv/clientdata
+# owner: Lehakoe
+# group: managers
+user::rwx
+user:Bokamoso:rwx
+user:Botlhokoa:r-x
+group::rwx
+mask::rwx
+other::---
+
+=== Result ===
+Matches original Lab 1 design exactly: Lehakoe (managers) owns the folder at 770;
+Bokamoso (analysts) has explicit rwx via ACL; Botlhokoa (analysts) has explicit r-x
+via ACL; all other users denied. Ready for gocryptfs encryption layer (next step)
+and per-user access testing.

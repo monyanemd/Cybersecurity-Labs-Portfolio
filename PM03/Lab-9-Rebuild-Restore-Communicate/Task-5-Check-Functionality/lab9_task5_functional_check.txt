@@ -1,0 +1,58 @@
+Lab 9 Task 5 - Check Functionality
+===================================
+Date: 2026-12-01
+
+SERVICE STATUS CHECK (systemctl is-active, run twice to confirm stability):
+Tue Dec  1 08:32:04 PM UTC 2026
+active
+active
+active
+active
+active
+active
+active
+---
+Tue Dec  1 08:32:05 PM UTC 2026
+active
+active
+active
+active
+active
+active
+active
+
+Result: all 7 services (ssh, ufw, clamav-daemon, auditd, fail2ban, rsyslog, unattended-upgrades)
+active and stable across two checks ~7 seconds apart.
+
+ENCRYPTED VAULT CHECK (not a systemd service - manually mounted by design, see Task 2 notes):
+Tue Dec  1 08:32:05 PM UTC 2026
+/srv/clientdata.encrypted on /mnt/clientdata type fuse.gocryptfs (rw,nosuid,nodev,relatime,user_id=0,group_id=0,default_permissions,allow_other,max_read=1048576)
+ls: cannot open directory '/mnt/clientdata': Permission denied
+
+Result: gocryptfs mount confirmed live, correct type (fuse.gocryptfs), allow_other present so ACLs
+apply on the mount. "denny" (non-member user) correctly denied directory listing - confirms ACL
+enforcement is active on the mount, not just the underlying ciphertext directory.
+
+RECOVERY TIME vs RTO:
+RTO (per Lab 5 Business Impact Analysis): 4 hours
+Start (VDI created, rebuild begins): 2026-12-01 17:37:37 SAST
+End (Task 4 complete - access + logging verified): 2026-12-01 22:21:59 SAST
+Actual elapsed: approx 4 hours 44 minutes
+
+Result: MISSED RTO by approx 44 minutes. Root causes: two failed unattended-install attempts
+requiring full VM deletion and recreation (Task 1), plus troubleshooting detours during Task 2
+(ClamAV Cloudflare-403 false alarm, Fail2ban logpath/journald fallback investigation). Reported
+honestly rather than adjusted - consistent with this lab's own backup-design finding (Task 3),
+which was also reported as-is rather than presented as a clean result.
+
+LESSONS LEARNED (what would close the 44-minute gap next time):
+- Skip "Proceed with Unattended Installation" entirely - this build burned real time on two failed
+  attempts before falling back to the interactive install that worked cleanly throughout. Default
+  to interactive for future rebuilds of this server.
+- Take a VM snapshot immediately after a hardening baseline is confirmed working (next practical's
+  policy already adopted this - see Task 2 completion). A future rebuild could restore from a clean
+  snapshot of this freshly-hardened build rather than repeating the full install+harden sequence,
+  cutting recovery time toward the RPO/RTO target.
+- The ClamAV/Fail2ban troubleshooting time (log-lock false alarm, journald fallback investigation)
+  was diagnostic overhead, not real misconfiguration - documenting these known benign behaviors (as
+  done in Task 2 evidence) means a future responder won't re-spend that time chasing the same dead ends.

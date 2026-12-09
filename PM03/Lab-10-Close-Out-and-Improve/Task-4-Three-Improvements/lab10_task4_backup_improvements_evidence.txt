@@ -1,0 +1,256 @@
+LAB 10, TASK 4 - EVIDENCE: BACKUP VERSIONING + FAILURE ALERTING
+(Technical improvements 1 and 2 of 3, per the Task 1 lessons-learned actions agreed)
+All output below is verbatim from the learner's own terminal sessions on Ubuntu-PM03-Rebuild and
+Kali Analyst, pasted in real time and transcribed here without alteration.
+
+================================================================================
+BEFORE STATE
+================================================================================
+
+--- Ubuntu-PM03-Rebuild ---
+denny@ubuntu-pm03-rebuild:~$ echo "=== BEFORE STATE: $(date -u) ===" > /tmp/lab10_task4_before_backup.txt
+echo "--- cron entry ---" >> /tmp/lab10_task4_before_backup.txt
+cat /etc/cron.d/clientdata-backup >> /tmp/lab10_task4_before_backup.txt
+echo "--- script content ---" >> /tmp/lab10_task4_before_backup.txt
+cat /usr/local/bin/backup-clientdata.sh >> /tmp/lab10_task4_before_backup.txt
+echo "--- current backup destination listing ---" >> /tmp/lab10_task4_before_backup.txt
+ls -la /var/backups/clientdata/ >> /tmp/lab10_task4_before_backup.txt
+cat /tmp/lab10_task4_before_backup.txt
+cat: /etc/cron.d/clientdata-backup: No such file or directory
+cat: /usr/local/bin/backup-clientdata.sh: No such file or directory
+ls: cannot access '/var/backups/clientdata/': No such file or directory
+=== BEFORE STATE: Wed Dec  2 10:11:13 AM UTC 2026 ===
+--- cron entry ---
+--- script content ---
+--- current backup destination listing ---
+
+FINDING: the backup job (cron entry, script, local destination) was not recreated at all during Lab 9's
+server rebuild. Lab 9 Task 2's hardening re-application covered UFW/ClamAV/encryption/auditd/AIDE/Fail2ban/
+rsyslog/unattended-upgrades, but never the backup automation. This is a genuine gap found during Task 4
+implementation, not assumed - confirmed by the above "No such file or directory" results on every path.
+
+--- Kali Analyst VM ---
+(kali(kali)-[~]
+$ echo "=== BEFORE STATE (Kali remote side): $(date -u) ===" > /tmp/lab10_task4_before_kali.txt
+ls -la /home/kali/clientdata-backup/ >> /tmp/lab10_task4_before_kali.txt 2>&1
+cat /tmp/lab10_task4_before_kali.txt
+=== BEFORE STATE (Kali remote side): Wed Dec  2 10:12:55 AM UTC 2026 ===
+total 12
+drwxrwx---  2 kali kali 4096 Nov 26 13:23 .
+drwx------ 30 kali kali 4096 Dec  2 11:23 ..
+-rw-r--r--  1 kali kali    0 Nov 24 17:18 bokamoso-test.txt
+-rw-r--r--  1 kali kali  103 Nov 29 18:23 client1.txt
+-rw-r--r--  1 kali kali    0 Nov 24 17:18 lehakoe-test.txt
+
+FINDING: the remote side still held the stale pre-rebuild mirror (single overwritten copies only, dated
+Nov 24/29 - no versioning/generations existed before this work).
+
+================================================================================
+SSH TRUST SETUP (root@Ubuntu -> kali@Kali, required for an unattended cron job)
+================================================================================
+
+denny@ubuntu-pm03-rebuild:~$ sudo ssh-keygen -t ed25519 -f /root/.ssh/id_ed25519 -N "" -C "backup-clientdata-root@ubuntu-pm03"
+Generating public/private ed25519 key pair.
+The key fingerprint is:
+SHA256:ly3WygPTExeo4U8Q/DcckujreqS2YuD0TiPMCp1kt1w backup-clientdata-root@ubuntu-pm03
+(public key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHiinEAFz5EgjxvmhqiqLdqwiqBBcPSV4frMwGh45Asi backup-clientdata-root@ubuntu-pm03)
+
+Note: the public key was first mistakenly appended to the learner's own `denny` account authorized_keys on
+Ubuntu itself (wrong machine), caught and corrected:
+denny@ubuntu-pm03-rebuild:~$ grep -v "backup-clientdata-root@ubuntu-pm03" /home/denny/.ssh/authorized_keys > /tmp/ak.tmp
+mv /tmp/ak.tmp /home/denny/.ssh/authorized_keys
+chmod 600 /home/denny/.ssh/authorized_keys
+cat /home/denny/.ssh/authorized_keys
+wc -l /home/denny/.ssh/authorized_keys
+0 /home/denny/.ssh/authorized_keys
+(confirmed empty - mistaken entry fully removed)
+
+Correct placement, on Kali Analyst:
+(kali(kali)-[~]
+$ cat ~/.ssh/authorized_keys
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDT4Vn2fmwS6kT55BjsF9MAP/RKyu4cbZQ3/YsA3zSOA ubuntu03-clientdata-backup
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHiinEAFz5EgjxvmhqiqLdqwiqBBcPSV4frMwGh45Asi backup-clientdata-root@ubuntu-pm03
+(first line is a dead leftover key from the pre-rebuild server, whose private half no longer exists; second
+line is the new key, confirmed correctly placed)
+
+Connection test:
+denny@ubuntu-pm03-rebuild:~$ sudo ssh -i /root/.ssh/id_ed25519 -o StrictHostKeyChecking=accept-new kali@192.168.56.10 "echo CONNECTION_OK; hostname; date -u"
+Warning: Permanently added '192.168.56.10' (ED25519) to the list of known hosts.
+CONNECTION_OK
+kali
+Wed Dec  2 10:18:15 AM UTC 2026
+(passwordless root-to-Kali connection confirmed working)
+
+================================================================================
+SCRIPT DEPLOYMENT
+================================================================================
+
+denny@ubuntu-pm03-rebuild:~$ sudo chmod 750 /usr/local/bin/backup-clientdata.sh
+sudo chown root:root /usr/local/bin/backup-clientdata.sh
+ls -la /usr/local/bin/backup-clientdata.sh
+-rwxr-x--- 1 root root 1523 Dec  2 10:18 /usr/local/bin/backup-clientdata.sh
+
+denny@ubuntu-pm03-rebuild:~$ sudo cat /usr/local/bin/backup-clientdata.sh
+#!/bin/bash
+# backup-clientdata.sh - Lab 10 Task 4 improved version
+# Improvements over the pre-rebuild original:
+#   1. Generational (timestamped) backups instead of a single overwrite mirror
+#   2. Failure alerting via syslog, forwarded to Kali Analyst's SIEM pipeline
+# Carries forward Lab 5 Task 7's mount-check guard (never back up an unmounted vault).
+
+set -u
+
+VAULT_MOUNT="/mnt/clientdata"
+LOCAL_BASE="/var/backups/clientdata/generations"
+REMOTE_HOST="kali@192.168.56.10"
+REMOTE_BASE="/home/kali/clientdata-backup/generations"
+SSH_KEY="/root/.ssh/id_ed25519"
+RETAIN=24
+LOGTAG="clientdata-backup"
+TS="$(date -u +%Y%m%d_%H%M%S)"
+
+log() {
+    logger -p "local0.$1" -t "$LOGTAG" "$2"
+}
+
+if ! mountpoint -q "$VAULT_MOUNT"; then
+    log crit "ABORT: vault not mounted at $VAULT_MOUNT - skipping run to avoid backing up an empty mountpoint"
+    exit 1
+fi
+
+mkdir -p "$LOCAL_BASE"
+DEST="$LOCAL_BASE/$TS"
+mkdir -p "$DEST"
+
+if rsync -a "$VAULT_MOUNT"/ "$DEST"/; then
+    log info "local generation $TS created OK"
+else
+    log crit "FAILURE: local rsync to $DEST failed"
+    exit 1
+fi
+
+if ssh -i "$SSH_KEY" -o BatchMode=yes "$REMOTE_HOST" "mkdir -p $REMOTE_BASE/$TS" \
+   && rsync -a -e "ssh -i $SSH_KEY -o BatchMode=yes" "$VAULT_MOUNT"/ "$REMOTE_HOST:$REMOTE_BASE/$TS/"; then
+    log info "remote generation $TS replicated OK to $REMOTE_HOST"
+else
+    log crit "FAILURE: remote replication to $REMOTE_HOST for generation $TS failed"
+fi
+
+cd "$LOCAL_BASE" && ls -1 | sort | head -n -"$RETAIN" | xargs -r -I{} rm -rf "{}"
+exit 0
+
+(content independently verified via sudo cat, matches exactly what was written)
+
+================================================================================
+TEST RUN 1 - SUCCESS (vault mounted)
+================================================================================
+
+denny@ubuntu-pm03-rebuild:~$ mountpoint /mnt/clientdata || sudo gocryptfs --acl -allow_other /srv/clientdata.encrypted /mnt/clientdata
+mountpoint /mnt/clientdata
+sudo /usr/local/bin/backup-clientdata.sh
+echo "EXIT CODE: $?"
+/mnt/clientdata is not a mountpoint
+Filesystem mounted and ready.
+/mnt/clientdata is a mountpoint
+EXIT CODE: 0
+
+Local generation created:
+denny@ubuntu-pm03-rebuild:~$ sudo ls -la /var/backups/clientdata/generations/20261202_102005/
+total 20
+drwxrwx--- 2 Lehakoe  managers 4096 Dec  1 20:20 .
+-rw-r--r-- 1 Lehakoe  managers    0 Dec  1 20:17 bokamoso-test.txt
+-rw-r--r-- 1 Bokamoso Bokamoso   20 Dec  1 20:20 bokamoso_access_test.txt
+-rw-r--r-- 1 Lehakoe  managers  103 Dec  1 20:17 client1.txt
+-rw-r--r-- 1 Lehakoe  managers    0 Dec  1 20:17 lehakoe-test.txt
+-rw-r--r-- 1 Lehakoe  Lehakoe    19 Dec  1 20:20 lehakoe_access_test.txt
+(ACL/ownership from the live vault correctly preserved by rsync -a into the generation)
+
+Remote generation replicated + forwarded log confirmed, on Kali Analyst:
+(kali(kali)-[~]
+$ ls -la ~/clientdata-backup/generations/
+drwxrwx--- 2 kali kali 4096 Dec  1 22:20 20261202_102005
+$ sudo ls -la ~/clientdata-backup/generations/20261202_102005/
+total 20
+-rw-r--r-- 1 kali kali   20 Dec  1 22:20 bokamoso_access_test.txt
+-rw-r--r-- 1 kali kali    0 Dec  1 22:17 bokamoso-test.txt
+-rw-r--r-- 1 kali kali  103 Dec  1 22:17 client1.txt
+-rw-r--r-- 1 kali kali   19 Dec  1 22:20 lehakoe_access_test.txt
+-rw-r--r-- 1 kali kali    0 Dec  1 22:17 lehakoe-test.txt
+
+$ grep "clientdata-backup" /var/log/remote/ubuntu-pm03-rebuild/*.log | tail -5
+/var/log/remote/ubuntu-pm03-rebuild/clientdata-backup.log:2026-12-02T10:20:05+02:00 ubuntu-pm03-rebuild clientdata-backup: local generation 20261202_102005 created OK
+/var/log/remote/ubuntu-pm03-rebuild/clientdata-backup.log:2026-12-02T10:20:06+02:00 ubuntu-pm03-rebuild clientdata-backup: remote generation 20261202_102005 replicated OK to kali@192.168.56.10
+
+================================================================================
+TEST RUN 2 - SIMULATED FAILURE (vault deliberately unmounted) - PROVES ALERTING WORKS
+================================================================================
+
+denny@ubuntu-pm03-rebuild:~$ sudo umount /mnt/clientdata
+mountpoint /mnt/clientdata
+sudo /usr/local/bin/backup-clientdata.sh
+echo "EXIT CODE: $?"
+/mnt/clientdata is not a mountpoint
+EXIT CODE: 1
+
+Forwarded CRIT alert confirmed on Kali Analyst (distinct from the INFO success lines above):
+(kali(kali)-[~]
+$ tail -5 /var/log/remote/ubuntu-pm03-rebuild/clientdata-backup.log
+2026-12-02T10:20:05+02:00 ubuntu-pm03-rebuild clientdata-backup: local generation 20261202_102005 created OK
+2026-12-02T10:20:06+02:00 ubuntu-pm03-rebuild clientdata-backup: remote generation 20261202_102005 replicated OK to kali@192.168.56.10
+2026-12-02T10:21:55+02:00 ubuntu-pm03-rebuild clientdata-backup: ABORT: vault not mounted at /mnt/clientdata - skipping run to avoid backing up an empty mountpoint
+
+FINDING CONFIRMED FIXED: before this change, a failed backup (e.g. Lab 8 Task 8's three silently-failed
+remote runs) only ever showed up as a quiet log line nobody was watching. Now a failure produces a
+CRIT-tagged entry, visibly distinct from routine INFO success lines, flowing through the same rsyslog
+pipeline already monitored on Kali.
+
+================================================================================
+RESTORE + CRON WIRE-UP + FINAL VERIFICATION
+================================================================================
+
+denny@ubuntu-pm03-rebuild:~$ sudo gocryptfs --acl -allow_other /srv/clientdata.encrypted /mnt/clientdata
+mountpoint /mnt/clientdata
+echo "0 * * * * root /usr/local/bin/backup-clientdata.sh" | sudo tee /etc/cron.d/clientdata-backup
+sudo cat /etc/cron.d/clientdata-backup
+Filesystem mounted and ready.
+/mnt/clientdata is a mountpoint
+0 * * * * root /usr/local/bin/backup-clientdata.sh
+
+denny@ubuntu-pm03-rebuild:~$ sudo /usr/local/bin/backup-clientdata.sh
+echo "EXIT CODE: $?"
+ls /var/backups/clientdata/generations/
+EXIT CODE: 0
+20261202_102005  20261202_103115
+(second generation now exists alongside the first - versioning confirmed to persist across multiple runs,
+not overwritten)
+
+================================================================================
+AFTER STATE (consolidated)
+================================================================================
+
+denny@ubuntu-pm03-rebuild:~$ cat /tmp/lab10_task4_after_backup.txt
+=== AFTER STATE: Wed Dec  2 10:32:03 AM UTC 2026 ===
+--- cron entry ---
+0 * * * * root /usr/local/bin/backup-clientdata.sh
+--- local generations (versioning proof) ---
+drwxrwx--- 2 Lehakoe managers 4096 Dec  1 20:20 20261202_102005
+drwxrwx--- 2 Lehakoe managers 4096 Dec  1 20:20 20261202_103115
+--- full run log (success, simulated failure, success - alerting proof) ---
+2026-12-02T10:20:05.389422+00:00 ubuntu-pm03-rebuild clientdata-backup: local generation 20261202_102005 created OK
+2026-12-02T10:20:06.593348+00:00 ubuntu-pm03-rebuild clientdata-backup: remote generation 20261202_102005 replicated OK to kali@192.168.56.10
+2026-12-02T10:21:55.335681+00:00 ubuntu-pm03-rebuild clientdata-backup: ABORT: vault not mounted at /mnt/clientdata - skipping run to avoid backing up an empty mountpoint
+2026-12-02T10:31:15.944231+00:00 ubuntu-pm03-rebuild clientdata-backup: local generation 20261202_103115 created OK
+2026-12-02T10:31:17.279433+00:00 ubuntu-pm03-rebuild clientdata-backup: remote generation 20261202_103115 replicated OK to kali@192.168.56.10
+
+================================================================================
+SUMMARY
+================================================================================
+Improvement 1 (Technical - backup versioning): BEFORE = no backup job existed at all post-rebuild, and the
+pre-rebuild design was a single overwrite mirror with no history. AFTER = a cron-scheduled, generational
+backup exists on both the local server and the remote (Kali) side, proven to retain multiple distinct
+timestamped copies across repeated runs.
+
+Improvement 2 (Technical - failure alerting): BEFORE = backup failures (confirmed in Lab 8 Task 8) were only
+ever visible as an unflagged log line, with nothing surfacing the gap to anyone. AFTER = a deliberately
+simulated failure (vault unmounted) produced a CRIT-tagged alert, forwarded through the existing rsyslog
+pipeline to Kali Analyst and clearly distinguishable from routine success logging.

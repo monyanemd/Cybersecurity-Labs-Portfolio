@@ -1,0 +1,45 @@
+=== Install gocryptfs and initialize vault ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo apt install -y gocryptfs
+sudo mkdir -p /srv/clientdata.encrypted /mnt/clientdata
+sudo gocryptfs -init /srv/clientdata.encrypted
+(vault password set interactively; master key/recovery info displayed and NOT recorded
+here or anywhere else — same sensitivity as a password, per project policy of never
+logging plaintext credentials into evidence)
+
+=== Mount vault with --acl (required for ACL support on the FUSE mount) ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo gocryptfs --acl -allow_other /srv/clientdata.encrypted /mnt/clientdata
+(vault password entered interactively — mount succeeded)
+
+=== Apply matching ownership/ACL to the mount point ===
+denny@ubuntu-pm03-rebuild:~$
+sudo chown Lehakoe:managers /mnt/clientdata
+sudo chmod 770 /mnt/clientdata
+sudo setfacl -m u:Bokamoso:rwx /mnt/clientdata
+sudo setfacl -m u:Botlhokoa:rx /mnt/clientdata
+getfacl /mnt/clientdata
+getfacl: Removing leading '/' from absolute path names
+# file: mnt/clientdata
+# owner: Lehakoe
+# group: managers
+user::rwx
+user:Bokamoso:rwx
+user:Botlhokoa:r-x
+group::rwx
+mask::rwx
+other::---
+
+=== Design decision: no auto-mount at boot ===
+Deliberately NOT configured to auto-mount on boot/reboot. Auto-mounting would require
+storing the vault password in a readable keyfile or systemd unit, which defeats the
+purpose of encryption-at-rest (anyone with filesystem access to the powered-off VM/disk
+could read the stored key and decrypt the data). This matches the original server's
+documented behavior (lab1-progress.md: "the vault is NOT mounted after a reboot or
+umount; remount with the command above"). Vault must be remounted manually with the
+password after every reboot.
+
+=== Result ===
+gocryptfs vault initialized and mounted at /mnt/clientdata (source: /srv/clientdata.encrypted),
+with --acl flag ensuring ACLs apply correctly on the encrypted mount. Ownership and ACL
+structure match /srv/clientdata exactly (Lehakoe:managers owner, Bokamoso rwx, Botlhokoa r-x).

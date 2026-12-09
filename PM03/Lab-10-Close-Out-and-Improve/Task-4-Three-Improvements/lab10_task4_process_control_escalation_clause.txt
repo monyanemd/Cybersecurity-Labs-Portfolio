@@ -1,0 +1,71 @@
+LAB 10, TASK 4 — THIRD IMPROVEMENT (PROCESS CONTROL)
+Add an explicit sign-off deadline/escalation clause to the IR plan's notification procedure
+================================================================================
+
+SOURCE OF THE FINDING
+----------------------
+Lab 6, Task 9 (Notifications): internal notification issued; POPIA Section 22 notification
+drafted, pending Management (Werner Botha) sign-off before external submission.
+Lab 9, Task 9 (RESOLVED 2026-12-02): confirmed the sign-off had genuinely not happened — the
+draft sat unfinalised for six days before being finalised and issued.
+Lab 10, Task 1 (Lessons-Learned Meeting, action item 3): "Add an explicit sign-off
+deadline/escalation step to the IR plan's notification procedure."
+
+THE ACTUAL PLAN TEXT BEFORE THIS CHANGE
+-----------------------------------------
+Pulled directly from the real, currently-approved document on file:
+  Lab4_Task7_Incident_Response_Plan_v1.1.pdf, Section 6 (Escalation and Communication),
+  page 3.
+
+Verbatim (pdftotext -layout extraction):
+
+"6. Escalation and Communication
+Analyst -> Incident Lead (immediate) -> Management (within 1 hour for Medium and above,
+immediately for Critical) -> HR/Communications (for any staff- or client-facing message) ->
+external notification (Management-approved only, see Task 2 for legal notification duties).
+Every communication is logged with a timestamp in the incident log, using the notification
+template built in Task 4."
+
+GAP
+---
+The escalation chain has a deadline on every hop EXCEPT the one that actually failed: there
+is no deadline on Management's own sign-off decision once a notification reaches them, and no
+escalation path if that decision doesn't come. That is the exact and only reason the Lab 6
+POPIA notification sat unfinalised for six days — not a detection failure, not a drafting
+failure, a sign-off-stage failure with no built-in backstop.
+
+PROPOSED CLAUSE (to be inserted into Section 6 as part of v1.2, formally version-tabled in
+Lab 10 Task 6)
+--------------------------------------------------------------------------------------------
+"Sign-off deadline and escalation (added v1.2): Management must approve or reject a drafted
+external notification (regulator or client) within 2 business days of the Incident Lead
+submitting it for sign-off, with the submission time recorded in the incident log. If no
+decision is received within that window, the Incident Lead re-submits it flagged urgent and
+logs the lapse as its own incident-log entry. A pending internal sign-off never pauses or
+extends Khula's POPIA Section 22 deadline -- that legal clock runs from confirmed breach, not
+from internal approval."
+
+WHY THIS WORDING
+-----------------
+- 2-business-day window: short enough that a repeat of the Lab 6 six-day stall cannot recur
+  silently; long enough to be realistic for a single-person Management approval chain (Khula
+  has one Operations Director, Werner Botha, not a committee).
+- "logs the lapse as its own incident-log entry": makes a missed deadline visible and
+  auditable in the same record used for everything else in the incident, rather than a quiet
+  private follow-up with no trace.
+- Explicit statement that the POPIA clock is independent of internal sign-off: directly closes
+  the specific misunderstanding risk this incident exposed -- that an internal approval delay
+  could be read as also delaying the legal deadline. It cannot.
+- No invented escalation-to-a-deputy role: Khula's real roles table (Section 3 of the plan)
+  has no second management authority, so the fix is a deadline + mandatory re-escalation by
+  the Incident Lead, not a fictional "escalate to the CEO" step the org doesn't actually have.
+
+DISPOSITION
+-----------
+This clause is confirmed as the Task 4 process-control deliverable (learner reviewed and
+approved the wording, 2026-12-02). It will be formally merged into the Incident Response Plan
+as v1.2 in Lab 10 Task 6, alongside the SSH hardening and HR-handoff items agreed in Task 1,
+with the change entered in the plan's own Section 10 Version History table.
+
+Evidence prepared 2026-12-02. Source document quoted above is the real, previously-delivered
+Lab4_Task7_Incident_Response_Plan_v1.1.pdf (SHA-256 on file from Lab 4, Task 7).

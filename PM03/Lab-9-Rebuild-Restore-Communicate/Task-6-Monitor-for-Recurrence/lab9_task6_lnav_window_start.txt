@@ -1,0 +1,37 @@
+Lab 9 Task 6 - Monitor Continuously (30-min window start)
+============================================================
+Date: 2026-12-01
+
+Guide requirement: "Monitor continuously: watch the logs and alerts in lnav for 30 minutes and
+review again the next day. Record that no further indicators appear."
+
+lnav opened on Kali Analyst against /var/log/remote/ubuntu-pm03-rebuild/ - confirms the forwarding
+pipeline is live and showing genuine recent activity (not a stale or synthetic feed):
+
+2026-12-01T20:26:26+02:00 ubuntu-pm03-rebuild kernel:  </TASK>
+2026-12-01T20:26:27+02:00 ubuntu-pm03-rebuild rsyslogd[46443]: rsyslogd: get tty for session '2' failed with [61]:No data available  [v8.2512.0]
+2026-12-01T20:26:27+02:00 ubuntu-pm03-rebuild rsyslogd[46443]: rsyslogd: get tty for session '6' failed with [61]:No data available  [v8.2512.0]
+2026-12-01T20:26:27+02:00 ubuntu-pm03-rebuild rsyslogd[46443]: rsyslogd: get tty for session '3' failed with [61]:No data available  [v8.2512.0]
+2026-12-01T20:26:49+02:00 ubuntu-pm03-rebuild sudo: pam_unix(sudo:session): session opened for user root(uid=0) by denny(uid=1000)
+2026-12-01T20:26:49+02:00 ubuntu-pm03-rebuild sudo: denny : TTY=/dev/pts/0 ; PWD=/home/denny ; USER=root ; COMMAND=/usr/bin/systemctl is-active ssh ufw clamav-daemon ...
+2026-12-01T20:26:49+02:00 ubuntu-pm03-rebuild sudo: pam_unix(sudo:session): session closed for user root
+2026-12-01T20:30:15+02:00 ubuntu-pm03-rebuild systemd[1]: Starting sysstat-collect.service - system activity accounting tool...
+2026-12-01T20:30:15+02:00 ubuntu-pm03-rebuild systemd[1]: sysstat-collect.service: Deactivated successfully.
+2026-12-01T20:30:15+02:00 ubuntu-pm03-rebuild systemd[1]: Finished sysstat-collect.service - system activity accounting tool.
+2026-12-01T20:30:26+02:00 ubuntu-pm03-rebuild sudo: ... (repeat systemctl is-active check - Task 5)
+2026-12-01T20:32:04-05+02:00 ubuntu-pm03-rebuild sudo: ... (repeat systemctl is-active check - Task 5)
+2026-12-01T20:33:18+02:00 ubuntu-pm03-rebuild kernel: workqueue: drm_fb_helper_damage_work hogged CPU for >20000us 4 times, consider switching to WQ_UNBOUND
+
+Assessment of entries visible at window start - all benign/expected, no indicators of compromise:
+- rsyslogd "get tty for session" messages: benign, known rsyslogd behaviour when a session has no
+  controlling terminal (SSH/sudo sessions) - logged every restart/reload, not an anomaly.
+- sudo session open/close + systemctl is-active commands: all correspond directly to this session's
+  own Task 5 evidence-gathering commands (denny, /dev/pts/0) - expected, attributable activity.
+- sysstat-collect.service: routine scheduled system-activity accounting (sysstat package), runs on
+  its own timer - benign, not security-relevant.
+- kernel workqueue CPU-hog warning (drm_fb_helper_damage_work): benign VirtualBox virtual-display
+  driver scheduling artifact, same class of benign kernel warning noted during Task 1's install
+  (swapper/0:0 soft lockups) - not a real anomaly.
+
+30-minute monitoring window: started 2026-12-01 22:37 SAST, to run to approx 23:07 SAST. Window-end
+summary and next-day review to be appended below once complete.

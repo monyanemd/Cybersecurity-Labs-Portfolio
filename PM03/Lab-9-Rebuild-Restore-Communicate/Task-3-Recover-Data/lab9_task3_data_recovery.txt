@@ -1,0 +1,60 @@
+=== Context: backup design finding carried forward from Lab 8 Task 8 ===
+Lab 8's "Check backups" task found that backup-clientdata.sh is a continuous rsync --delete mirror
+with no versioning/generations. This means "the latest backup" can only ever reflect whatever the
+live data was at last sync — it is NOT a point-in-time, pre-incident recovery point. The best
+available backup is therefore the post-Lab-8-repair state (client1.txt hash beba3b4f3c228034...),
+which Lab 8 confirmed was identical across the live file, the local backup, and the Kali off-system
+mirror at that time. This same honest caveat applies here: this restore recovers the last known-good
+(post-repair) state, not a true pre-incident original (which Lab 8 Task 4 independently proved is
+unrecoverable).
+
+=== Locate the off-system backup on Kali Analyst ===
+kali@kali:~$ date -u
+find / -maxdepth 4 -iname "*clientdata*" 2>/dev/null
+Tue Dec  1 08:16:33 PM UTC 2026
+/home/kali/clientdata-backup
+/usr/local/bin/backup-clientdata.sh
+
+kali@kali:~$ date -u
+ls -la /home/kali/clientdata-backup/
+sha256sum /home/kali/clientdata-backup/*
+Tue Dec  1 08:16:56 PM UTC 2026
+-rw-r--r--  1 kali kali    0 Nov 24 17:18 bokamoso-test.txt
+-rw-r--r--  1 kali kali  103 Nov 29 18:23 client1.txt
+-rw-r--r--  1 kali kali    0 Nov 24 17:18 lehakoe-test.txt
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  /home/kali/clientdata-backup/bokamoso-test.txt
+beba3b4f3c228034489c082c01a99bd5506d1bff7126273d0f9ef089f3f72870  /home/kali/clientdata-backup/client1.txt
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  /home/kali/clientdata-backup/lehakoe-test.txt
+(client1.txt hash confirmed matching the post-repair hash recorded in Lab 8 Task 8 — correct source)
+
+=== Transfer to the rebuilt server ===
+kali@kali:~$ date -u
+scp /home/kali/clientdata-backup/* denny@192.168.56.109:/tmp/
+Tue Dec  1 08:17:22 PM UTC 2026
+bokamoso-test.txt                     100%    0     0.0KB/s   00:00
+client1.txt                           100%  103    35.8KB/s   00:00
+lehakoe-test.txt                      100%    0     0.0KB/s   00:00
+(staged to /tmp first — denny has no write access to /mnt/clientdata, which is Lehakoe:managers 770)
+
+=== Move into the vault with correct ownership ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo mv /tmp/client1.txt /tmp/bokamoso-test.txt /tmp/lehakoe-test.txt /mnt/clientdata/
+sudo chown Lehakoe:managers /mnt/clientdata/client1.txt /mnt/clientdata/bokamoso-test.txt /mnt/clientdata/lehakoe-test.txt
+Tue Dec  1 08:18:45 PM UTC 2026
+(no errors)
+
+=== Verify restored files (hash comparison) ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo bash -c 'sha256sum /mnt/clientdata/*'
+Tue Dec  1 08:19:19 PM UTC 2026
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  /mnt/clientdata/bokamoso-test.txt
+beba3b4f3c228034489c082c01a99bd5506d1bff7126273d0f9ef089f3f72870  /mnt/clientdata/client1.txt
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  /mnt/clientdata/lehakoe-test.txt
+
+=== Result ===
+All 3 files restored to /mnt/clientdata (the gocryptfs-mounted vault on the rebuilt server) with
+hashes matching the Kali Analyst off-system backup exactly:
+  client1.txt:          beba3b4f3c228034489c082c01a99bd5506d1bff7126273d0f9ef089f3f72870  MATCH
+  bokamoso-test.txt:    e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  MATCH (empty)
+  lehakoe-test.txt:     e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  MATCH (empty)
+Ownership restored to Lehakoe:managers, matching the ACL structure set up in Task 2.

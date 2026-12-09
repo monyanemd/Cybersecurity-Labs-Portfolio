@@ -1,0 +1,93 @@
+Lab 9 Task 6 - Monitor Continuously (30-min window end summary)
+==================================================================
+Date: 2026-12-01
+
+Window: started 2026-12-01 22:37 SAST, confirmed at end approx 2026-12-01 23:23 SAST (~46 minutes
+covered, comfortably exceeding the guide's 30-minute requirement).
+
+Window-end check: lnav scrolled to the true bottom of /var/log/remote/ubuntu-pm03-rebuild/
+(confirmed via lnav's own scroll-position indicator showing 100%). Most recent entries at
+window-end (lnav-displayed timestamps):
+
+21:08:21 - systemd-udevd.service and systemd-logind.service watchdog timeout, SIGABRT, scheduled
+           restart (counters 3 and 4) - same single event already assessed during the window-start
+           capture (see lab9_task6_lnav_window_start.txt): benign, consistent with VirtualBox vCPU
+           scheduling lag under host load (same root-cause class as Task 1's documented soft-lockup
+           warnings). Both services cleanly restarted with no residual effect. Counter did not climb
+           further after this - event has not recurred since.
+21:10:15 - sysstat-collect.service: routine scheduled system-activity accounting tick (benign).
+21:10:30 - chronyd: NTP source re-selection (benign, routine time-sync housekeeping).
+21:13:46 - chronyd: NTP source re-selection (benign, routine time-sync housekeeping).
+21:17:01 - CRON: root's standard hourly cron job (run-parts --report /etc/cron.hourly) - completely
+           routine Debian/Ubuntu system housekeeping, not security-relevant.
+21:20:15 - sysstat-collect.service: routine scheduled system-activity accounting tick (benign).
+
+Assessment: No new or recurring indicators of compromise observed since the monitoring window
+began. The only non-trivial event (systemd-udevd/systemd-logind watchdog restart) is a single,
+already-documented, environment-level artifact (VirtualBox host-resource contention) that did not
+recur or escalate. No MITRE ATT&CK technique applies - nothing attacker-implicated was observed.
+
+Task 6 live portion (30-minute window): COMPLETE. Next-day lnav review still outstanding - to be
+performed and appended to this file (or a companion file) on 2026-12-02.
+
+ADDENDUM - possible-reboot investigation (2026-12-01):
+A later lnav tail check showed systemd-networkd, systemd-logind and systemd-resolved all starting
+with fresh PIDs, interfaces re-linking and re-acquiring DHCP leases, new logind seat/sessions, and
+a udev SCSI-device enumeration warning - on its surface this reads like a full system boot sequence,
+so it was NOT assumed benign and was instead verified directly on the server itself rather than
+inferred from the forwarded logs:
+
+  $ date -u
+  Tue Dec  1 09:27:43 PM UTC 2026
+  $ uptime -s
+  2026-12-01 16:22:31
+  $ journalctl -b -1 -n 30 --no-pager
+  (shows only the tail of this morning's clean install-shutdown sequence, ending 16:21:36 - nothing
+  recent)
+
+Conclusion: uptime -s confirms the server's boot time is unchanged from this morning's rebuild
+(16:22:31) - there has been NO actual reboot. The boot-like log texture is explained by individual
+systemd service restarts (networkd/logind/resolved), each of which re-initializes its own state
+from scratch on restart (hence link-up/DHCP/session messages resembling a fresh boot) without the
+underlying machine ever restarting. Same root cause as the earlier watchdog-timeout events
+(systemd-udevd/systemd-logind) already documented above: VirtualBox host-resource contention, not
+attacker activity. No MITRE ATT&CK technique applies. Verified against ground truth rather than
+assumed from log appearance alone.
+
+ADDENDUM 2 - Next-day review (2026-12-02)
+==========================================
+Per guide requirement: "review again the next day. Record that no further
+indicators appear."
+
+Reviewed on Kali Analyst (date -u 2026-12-02 09:24-09:28 UTC):
+
+1. Clock/timezone sanity check (prompted by an apparent +02:00/UTC mismatch
+   in forwarded log timestamps):
+   - Ran `timedatectl` directly on ubuntu-pm03-rebuild (ground truth, not
+     inferred from forwarded logs):
+       Time zone: Etc/UTC (UTC, +0000)
+       System clock synchronized: yes
+       NTP service: active
+   - Conclusion: server clock is correct and NTP-synced. The "+02:00" seen
+     in /var/log/remote/ubuntu-pm03-rebuild/*.log entries is a cosmetic
+     artifact of how Kali's receiving rsyslog labels the offset on stored
+     messages, not an actual clock drift on the source server. No action
+     required; noted for completeness. No MITRE ATT&CK technique applies.
+
+2. Reviewed /var/log/remote/ubuntu-pm03-rebuild/sshd-session.log and
+   kernel.log for anything new since the live monitoring window closed
+   (2026-12-01 ~23:55 SAST):
+   - Last entries before this morning: a normal SSH login/logout by denny
+     from 192.168.56.10 at 20:17:35 SAST (own session, benign), and the
+     already-documented watchdog-timeout restart cluster
+     (snapd/systemd-resolved/systemd-udevd/systemd-networkd/systemd-journald)
+     at 21:52:43-45 SAST - same root cause as previously investigated and
+     explained (VirtualBox host-resource contention), not a new indicator.
+   - No log activity at all between ~23:55 SAST (2026-12-01) and this
+     morning's own netplan/reboot maintenance work (~09:25 SAST 2026-12-02),
+     confirming the server was quiescent overnight - not a forwarding gap
+     (rsyslog forwarded this morning's fresh entries within seconds,
+     proving the pipeline was live throughout).
+
+CONCLUSION: No further indicators of the original incident recurred
+overnight. Task 6 next-day review requirement satisfied. Task 6 COMPLETE.

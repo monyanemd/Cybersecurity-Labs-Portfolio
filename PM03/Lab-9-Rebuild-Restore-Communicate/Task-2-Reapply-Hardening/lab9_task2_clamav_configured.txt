@@ -1,0 +1,47 @@
+=== Install ClamAV ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo apt install -y clamav clamav-daemon
+[... apt install output omitted, package setup only, no errors ...]
+Setting up clamav-base (1.5.4+dfsg-0ubuntu0.26.04.1)...
+Setting up clamav-freshclam (1.5.4+dfsg-0ubuntu0.26.04.1)...
+Setting up clamdscan (1.5.4+dfsg-0ubuntu0.26.04.1)...
+Setting up clamav-daemon (1.5.4+dfsg-0ubuntu0.26.04.1)...
+Created symlink '/etc/systemd/system/multi-user.target.wants/clamav-daemon.service' -> '/usr/lib/systemd/system/clamav-daemon.service'.
+Created symlink '/etc/systemd/system/sockets.target.wants/clamav-daemon.socket' -> '/usr/lib/systemd/system/clamav-daemon.socket'.
+Setting up clamav (1.5.4+dfsg-0ubuntu0.26.04.1)...
+
+=== Signature update (via background clamav-freshclam service — succeeded) ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo systemctl status clamav-freshclam --no-pager -l | tail -20
+Tue Dec  1 06:47:48 PM UTC 2026
+Main PID: 16502 (freshclam)
+Dec 01 18:45:30 ubuntu-pm03-rebuild freshclam[16502]: daily.cvd updated (version: 28198, sigs: 355836, f-level: 90, builder: svc.clamav-publisher)
+Dec 01 18:45:30 ubuntu-pm03-rebuild freshclam[16502]: main database available for download (remote version: 63)
+Dec 01 18:46:01 ubuntu-pm03-rebuild freshclam[16502]: Database test passed.
+Dec 01 18:46:01 ubuntu-pm03-rebuild freshclam[16502]: main.cvd updated (version: 63, sigs: 3287027, f-level: 90, builder: tomjudge)
+Dec 01 18:46:01 ubuntu-pm03-rebuild freshclam[16502]: bytecode database available for download (remote version: 339)
+Dec 01 18:46:02 ubuntu-pm03-rebuild freshclam[16502]: Database test passed.
+Dec 01 18:46:02 ubuntu-pm03-rebuild freshclam[16502]: bytecode.cvd updated (version: 339, sigs: 80, f-level: 90, builder: nrandolp)
+
+NOTE: a manual "sudo freshclam" run collided with this already-running background service
+(log-file lock conflict, harmless — service already had the update in progress/complete).
+A direct "curl https://database.clamav.net/daily.cvd" test also returned HTTP 403 from
+Cloudflare (bot/CDN protection in front of ClamAV's DB host, commonly blocks direct
+non-freshclam requests from cloud/NAT IP ranges) — this did not affect freshclam's own
+update process, which succeeded via its normal protocol.
+
+=== Restart daemon to load fresh signatures ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo systemctl restart clamav-daemon
+sudo systemctl status clamav-daemon --no-pager
+Tue Dec  1 06:48:27 PM UTC 2026
+● clamav-daemon.service - Clam AntiVirus userspace daemon
+     Loaded: loaded (/usr/lib/systemd/system/clamav-daemon.service; enabled; preset: enabled)
+     Active: active (running) since Tue 2026-12-01 18:48:27 UTC; 8s ago
+   Main PID: 18397 (clamd)
+Dec 01 18:48:27 ubuntu-pm03-rebuild systemd[1]: Started clamav-daemon...
+
+=== Result ===
+ClamAV installed, daemon active and enabled on boot, signatures current as of 2026-12-01
+(daily v28198, main v63, bytecode v339) — fresher than the original server's documented
+state (lab1-progress.md: signatures 3 weeks old, freshclam service disabled/inactive).

@@ -1,0 +1,51 @@
+=== UFW baseline check (fresh install) ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo ufw status verbose
+Tue Dec  1 06:32:39 PM UTC 2026
+Status: inactive
+denny@ubuntu-pm03-rebuild:~$
+
+=== Set default policies ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+Tue Dec  1 06:33:33 PM UTC 2026
+Default incoming policy changed to 'deny'
+(be sure to update your rules accordingly)
+Default outgoing policy changed to 'allow'
+(be sure to update your rules accordingly)
+denny@ubuntu-pm03-rebuild:~$
+
+=== Add lab-network-scoped allow rules (SSH + HTTP) ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo ufw allow from 192.168.56.0/24 to any port 22 proto tcp comment 'SSH from lab network'
+sudo ufw allow from 192.168.56.0/24 to any port 80 proto tcp comment 'HTTP from lab network'
+Tue Dec  1 06:33:59 PM UTC 2026
+Rules updated
+Rules updated
+denny@ubuntu-pm03-rebuild:~$
+
+=== Enable and verify ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo ufw enable
+sudo ufw status verbose
+Tue Dec  1 06:34:21 PM UTC 2026
+Firewall is active and enabled on system startup
+Status: active
+Logging: on (low)
+Default: deny (incoming), allow (outgoing), disabled (routed)
+New profiles: skip
+
+To                         Action      From
+--                         ------      ----
+22/tcp                     ALLOW IN    192.168.56.0/24            # SSH from lab network
+80/tcp                     ALLOW IN    192.168.56.0/24            # HTTP from lab network
+
+denny@ubuntu-pm03-rebuild:~$
+
+=== Notes ===
+Replicates the original server's final (post-tightening) UFW state as documented in lab1-progress.md:
+"UFW, RE-CHECKED 23 Nov ~20:47 SAST ... now shows only two rules — 22/tcp ALLOW IN 192.168.56.0/24
+(SSH from lab network) and 80/tcp ALLOW IN 192.168.56.0/24 (HTTP from lab network)."
+SSH scoped to the lab subnet only (not NAT/internet-facing) to reduce exposure of external remote
+services (MITRE ATT&CK T1133).

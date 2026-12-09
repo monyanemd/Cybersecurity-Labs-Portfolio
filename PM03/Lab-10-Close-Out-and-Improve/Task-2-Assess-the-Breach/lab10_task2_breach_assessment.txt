@@ -1,0 +1,61 @@
+LAB 10, TASK 2 - ASSESS THE BREACH
+Incident: INC-2026-11-26-01
+
+ROOT CAUSE
+SSH password authentication against the `guestuser` account, with no `AllowUsers`/`AllowGroups` restriction
+in sshd_config at the time, allowed a brute-force attack (MITRE T1110) from 192.168.56.102 to succeed. Once
+inside, the attacker used the legitimate `svc-sync` account (MITRE T1078) to reach the encrypted client-data
+vault. Root cause was durably fixed in Lab 8 Task 5 (password rotated, AllowUsers mpho, SSH source restricted
+to the Windows host only) and independently confirmed closed in Lab 8 Task 7 (SSH no longer even reachable
+from the untrusted vantage point).
+
+HOW LONG IT WENT UNDETECTED
+Known facts: the brute force began 10:14:09 UTC on 2026-11-26; the vault-access/tamper session was at
+11:13:21 UTC the same day; detection (a manual, on-demand AIDE check, not the routine 10:58 UTC daily cron)
+happened later that same calendar day, since the Lab 6 evidence package is dated 2026-11-26 throughout.
+
+Honest gap: the exact clock time of detection itself was never independently captured as evidence - this is
+consistent with the already-documented finding that the central log exports (Lab 6 EV-01/02/03) do not contain
+the Nov 26 brute-force events at all. So the detection window can be bounded (same day, i.e. undetected for at
+most several hours) but not stated to the minute without inventing a figure the evidence doesn't support.
+
+HOW LONG IT TOOK TO CONTAIN
+Short-term containment (network isolation) began the same day, 2026-11-26 (Lab 7 Task 1) - fast, once
+detected. Full containment and hardening (Lab 7 Tasks 1-8) was evidenced complete by 2026-11-29, though Tasks
+1-3 were genuinely done on the 26th; Tasks 4-7 had to be re-done on the 29th after an unrelated VM snapshot
+restore (triggered by a separate login failure on the 27th) reverted that work, compounded by a real PAM
+`common-auth` misconfiguration that briefly broke login/sudo for every user. That rework cost is itself a
+lesson (Lab 10 Task 1 minutes), not a reflection of the original containment speed.
+
+HOW LONG IT TOOK TO RECOVER
+Two things need to stay separate here, honestly:
+- In-place remediation (Lab 8): artefacts removed, data repaired, root cause fixed, patches applied - evidenced
+  complete 2026-11-29, i.e. within days of the incident.
+- Full-rebuild recovery (Lab 9): a deliberate defence-in-depth decision (not a second incident) to additionally
+  rebuild the server from scratch rather than only trust in-place remediation. Executed 2026-12-01. Actual
+  rebuild+recovery time measured end-to-end was ~4h44m against a 4-hour RTO (Business Impact Analysis, Lab 5)
+  - missed by ~44 minutes, root cause being two failed VirtualBox unattended-install attempts.
+The 5-day gap between containment (Nov 26) and the full rebuild (Dec 1) reflects this module's lab-by-lab
+pacing (Labs 8 and 9 run on separate scheduled days), not five days of continuous unmitigated downtime - the
+server was already remediated and access-restricted well before the rebuild exercise began.
+
+COST IN DOWNTIME
+- Ubuntu-PM03 was taken off the network at containment (2026-11-26) and stayed isolated through remediation.
+- The measurable, bounded downtime figure this project actually has evidence for is the Lab 9 rebuild window:
+  ~4h44m, against a 4-hour RTO.
+- No separate "service outage cost" was modelled for this fictional organisation beyond the RTO/RPO figures
+  already set in Lab 5's Business Impact Analysis (RTO 4h / RPO 1h for this asset).
+
+COST IN DATA
+- One trader record (client1.txt) was accessed, altered, and exfiltrated (copied off-server) during the
+  11:13:21 UTC session window.
+- The pre-tamper original content of that file is permanently unrecoverable: a pre-existing Lab 5 backup-script
+  bug (`rsync --delete`) had already destroyed the true original before this incident even occurred, and Lab 8
+  Task 4 independently proved no copy of that original content survives anywhere (backup log, AIDE baseline, or
+  prior evidence - all only ever recorded hashes, never content). The file was repaired in Lab 8 Task 4 with an
+  honestly-labelled reconstruction, not the true original.
+- This is reported as a genuine, lasting data-loss cost - not glossed over by the repair.
+
+MITRE ATT&CK (for reference, already tagged per-task in Labs 6-8)
+T1110 (Brute Force) - entry. T1078 (Valid Accounts) - lateral use of svc-sync. T1053.003 (Scheduled Task/Job:
+Cron) - svc-sync heartbeat persistence. T1036 (Masquerading) - EICAR file disguised as invoice_update.txt.

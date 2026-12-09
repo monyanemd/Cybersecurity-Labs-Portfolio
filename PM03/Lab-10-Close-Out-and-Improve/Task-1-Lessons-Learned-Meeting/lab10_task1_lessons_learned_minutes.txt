@@ -1,0 +1,73 @@
+LAB 10, TASK 1 - LESSONS-LEARNED MEETING MINUTES
+Incident: INC-2026-11-26-01 (Ubuntu-PM03 account compromise, SSH brute force -> svc-sync abuse -> client1.txt
+tamper/exfiltration)
+Date of meeting: 2026-12-02
+Duration: ~30 minutes (per guide requirement)
+Format: solo session - the learner (Mpho) played all four seats (incident lead/analyst, IT operations, HR,
+management) in turn, reviewing the real evidence from Labs 6-9 for each. No peer group or mentor was
+available for this session.
+
+DISCLOSURE: This meeting was run solo, not with an actual peer group. All four role perspectives below were
+considered and answered by the same person. This is noted honestly per standing project practice rather than
+presented as a group session that did not happen.
+
+---
+
+WHAT WORKED
+
+- Containment procedure (Lab 7) was effective once correctly executed: network isolation, UFW block, account
+  lockout and credential reset all held up under the Task 8 verification window - no new alerts or activity
+  from the source IP or locked accounts.
+- Evidence-handling discipline (hash verification on every file, source vs destination, throughout Labs 6-9)
+  meant no evidence integrity was ever in question, even across the Nov 27-29 VM instability.
+- AIDE did eventually catch the tamper (even on a stale baseline), proving file-integrity monitoring has real
+  value even in an imperfect state.
+- Root cause (weak guestuser password, unrestricted SSH source) was correctly and durably fixed in Lab 8
+  Task 5 - independently confirmed in Lab 8 Task 7's re-scan (SSH no longer even reachable from the untrusted
+  vantage point).
+
+WHAT FAILED / GAPS IDENTIFIED
+
+- IT Operations: central log exports (EV-01/02/03) never actually captured the Nov 26 brute-force events -
+  a real SSH-logging blind spot, not a close call. Confirmed as a genuine gap, not assumed.
+- IT Operations: AIDE's baseline predated the mounted vault entirely at the time of the incident - it was not
+  actually watching the thing that got tampered.
+- IT Operations: the Nov 27-29 VM snapshot restore plus a PAM `common-auth` misconfiguration cost real extra
+  time re-doing Lab 7 Tasks 4-7 from scratch, and was misdiagnosed for several hours before the actual PAM bug
+  was found.
+- IT Operations: Lab 9's rebuild recovery missed its 4-hour RTO by ~44 minutes, root cause being two failed
+  VirtualBox unattended-install attempts.
+- Management: the POPIA Section 22 notification to the Information Regulator and the affected trader was
+  drafted on 2026-11-26 but sat unfinalised for six days before being issued on 2026-12-02 - a real compliance
+  exposure window, not just a paperwork delay.
+- Management: the pre-tamper original of client1.txt is permanently unrecoverable (a Lab 5 backup-script bug
+  destroyed it before this incident even happened; Lab 8 Task 4 independently proved no copy of its true
+  original content survives anywhere). This is a genuine, lasting data-loss cost that Task 4's repair
+  (an honestly-labelled reconstruction) does not undo.
+- Management/IT Operations: the backup job itself is a structural gap - a continuous mirror with no
+  versioning/generations can never provide a true pre-tamper recovery point for a change that has already
+  gone through one sync cycle, and backup failures were not actually being surfaced to anyone (Lab 8 Task 8
+  found three silently-failed hourly backup runs that nobody would have noticed without this check).
+- HR: svc-sync was a legitimate-but-abused account. In a live incident this is a People & Culture
+  conversation (credential handling practices, access review for the account's real owner) - no such HR-facing
+  step exists in the current IR plan; it was handled as a purely technical removal in Lab 7/8.
+
+ACTIONS AGREED
+
+1. (Technical) Replace the mirror-only backup design with a versioned/generational backup scheme, so a future
+   tamper or deletion event has an actual pre-incident recovery point to restore from. [feeds Lab 10 Task 4]
+2. (Technical) Add failure alerting to the backup job, so a silently-failing remote sync is surfaced instead
+   of sitting unnoticed in a log file. [feeds Lab 10 Task 4]
+3. (Process) Add an explicit sign-off deadline/escalation step to the IR plan's notification procedure, so a
+   drafted POPIA notification cannot sit unfinalised for days without someone being accountable for the delay.
+   [feeds Lab 10 Task 4]
+4. (Technology upgrade) Move SSH authentication from password-only to key-based (or add MFA) as the Lab 10
+   Task 5 technology upgrade - directly closes the exact weakness this incident exploited (T1110, weak
+   password over SSH), one layer deeper than the access restriction already applied in Lab 8.
+5. (Process) Add an HR/People & Culture handoff step to the IR plan for any incident involving a legitimate
+   account's credentials or access being abused, even when the account itself is ultimately deleted rather
+   than reassigned.
+
+These five actions carry forward directly into Lab 10 Tasks 4 (three improvements - two of the above, one
+technical and one process, will be selected and actually implemented with before/after evidence), 5 (the SSH
+technology upgrade), and 6 (updating the IR plan, playbooks and DR plan to reflect items 1, 2, 3 and 5).

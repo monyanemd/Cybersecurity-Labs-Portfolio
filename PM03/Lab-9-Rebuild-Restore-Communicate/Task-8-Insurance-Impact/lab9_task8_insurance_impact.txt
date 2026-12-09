@@ -1,0 +1,107 @@
+Lab 9, Task 8 - Identify the Insurance Impact
+Khula (Pty) Ltd - Incident INC-2026-11-26-01
+================================================================
+
+PART A: SPECIMEN CYBER-INSURANCE POLICY SUMMARY
+------------------------------------------------
+(Drafted for this exercise - see disclosure note at the end)
+
+Insurer:            ExampleCyber Underwriters (Pty) Ltd  [SPECIMEN - FOR TRAINING USE ONLY]
+Named Insured:       Khula (Pty) Ltd
+Policy Number:       SPECIMEN-CYB-2026-001
+Period of Insurance: 12 months, renewing annually
+
+Insuring Clauses (summary):
+  1. Incident Response Costs - forensic investigation, legal advice, crisis PR, up to the
+     policy sub-limit, provided the Insurer's incident response panel is engaged (or the
+     Insurer gives prior written consent to use another provider).
+  2. Data Recovery / System Restoration Costs - cost to rebuild, restore and re-secure
+     affected systems.
+  3. Business Interruption - loss of income directly caused by the security failure,
+     after the policy's stated waiting period (typically 8-24 hours of outage).
+  4. Regulatory Defence & Fines - costs of responding to a regulator (e.g. the
+     Information Regulator under POPIA), and fines/penalties, to the extent insurable
+     by law.
+  5. Third-Party Liability - compensation and defence costs for claims by affected data
+     subjects or clients arising from the breach.
+  6. Breach Notification Costs - cost of notifying affected individuals and the
+     regulator, including call-centre/credit-monitoring costs where applicable.
+
+Key Conditions:
+  - Notification: the Insured must notify the Insurer as soon as reasonably practicable,
+    and in any event within 72 HOURS of discovery of any event that may give rise to a
+    claim.
+  - Cooperation & evidence preservation: the Insured must preserve all logs, images and
+    evidence, must not admit liability or agree settlement without the Insurer's consent,
+    and must provide the Insurer with full access to investigation findings.
+  - Panel requirement: incident-response/forensic costs are only covered if a panel
+    provider is used, or the Insurer pre-approves an alternative in writing.
+
+Evidence Required to Support a Claim:
+  - A written incident report: root cause, timeline, systems/data affected, severity
+    rating.
+  - The organisation's own evidence log (screenshots, log exports, hashes) proving the
+    scope of compromise and the remediation carried out.
+  - Proof of regulatory notification (date sent, to whom) where personal information was
+    involved.
+  - An itemised account of incident-response, recovery and business-interruption costs
+    actually incurred, with supporting invoices/timesheets.
+  - The remediation/close-out record confirming the root cause was fixed.
+
+Key Exclusions (standard, noted for completeness):
+  - Losses arising from a known critical vulnerability that was NOT patched within the
+    insurer-defined remediation window after a patch became available.
+  - War, state-sponsored attack, and infrastructure-failure exclusions (standard
+    cyber-policy boilerplate).
+
+
+PART B: INSURANCE IMPACT - INC-2026-11-26-01
+------------------------------------------------
+
+1. WHAT MUST BE REPORTED TO THE INSURER
+   - Nature of the incident: account compromise via SSH password brute force against
+     `guestuser` (MITRE T1110), followed by use of a legitimate service account
+     `svc-sync` (MITRE T1078) to access the encrypted client-data vault.
+   - Systems/data affected: Ubuntu-PM03 file server; the gocryptfs-encrypted vault
+     (`/srv/clientdata.encrypted/`); one trader record, `client1.txt`, confirmed
+     accessed, altered, and copied off the server during the 11:13:21 UTC session window.
+   - Confirmation that personal/client information was involved (trader record =
+     personal information under POPIA) - this is a POPIA Section 22-notifiable event,
+     already assessed Critical severity under the organisation's own Incident Response
+     Plan (Lab 6, Task 7).
+   - Containment and remediation status: contained same day (Lab 7); root cause (weak
+     SSH password, no AllowUsers/UFW restriction) fixed and verified (Lab 8); full server
+     rebuild completed and functionally verified against RTO (Lab 9, Tasks 1-5).
+   - Estimated recovery cost/downtime: actual recovery time ~4h44m against a 4-hour RTO
+     (Lab 9, Task 5) - relevant to a Business Interruption claim if downtime costs are
+     claimed.
+
+2. BY WHEN
+   - Per the specimen policy's notification condition: within 72 HOURS of discovery.
+   - Discovery date (per Lab 6's timeline): 2026-11-26. Insurer notification deadline:
+     2026-11-29 (SAST). This sits inside, not instead of, the separate and shorter POPIA
+     Section 22 regulator/client notification obligation (Lab 6, Task 9), which is a
+     legal duty independent of the insurance policy's own reporting clock.
+
+3. WHAT EVIDENCE IS REQUIRED
+   - The incident timeline and compromised-asset list (Lab 6, Tasks 3-6).
+   - The severity/impact assessment and POPIA determination (Lab 6, Tasks 7-8).
+   - The consolidated evidence log EV-01 to EV-16, hash-verified (Lab 6, Task 10).
+   - The remediation record (Lab 8, Task 9) confirming the root cause was fixed.
+   - The rebuild/restore evidence with hash comparison and recovery timing, and the
+     post-recovery monitoring record showing no recurrence (Lab 9, Tasks 3, 5, 6).
+   - Proof of regulatory/client notification once POPIA Section 22 notification is
+     finalised (Lab 9, Task 9).
+
+================================================================
+DISCLOSURE NOTE
+A specimen cyber-insurance policy summary was listed in this lab's own Prerequisites &
+Setup as something "supplied by the facilitator." No such document was ever supplied, nor
+was one created earlier in this project - this was confirmed by searching the full
+project record and evidence folder tree before starting this task. The specimen policy
+above (Part A) was therefore drafted originally for this exercise, in the same spirit of
+realistic SME cyber-insurance terms as the rest of this module's fictional source
+documents, so that Task 8's actual deliverable (Part B) could be completed against
+something concrete. This mirrors the approach taken in Lab 4 when no peer group was
+available: proceed solo and disclose the gap honestly rather than skip the task or
+invent that a prior document existed.

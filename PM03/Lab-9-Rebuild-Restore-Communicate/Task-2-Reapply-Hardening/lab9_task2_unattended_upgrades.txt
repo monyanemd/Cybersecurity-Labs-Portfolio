@@ -1,0 +1,22 @@
+=== Verify / enable unattended-upgrades ===
+denny@ubuntu-pm03-rebuild:~$ sudo dpkg-reconfigure -plow unattended-upgrades
+(TUI dialog — selected "Yes" to automatically download and install stable updates)
+
+=== Verification ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+cat /etc/apt/apt.conf.d/20auto-upgrades
+systemctl status unattended-upgrades --no-pager
+Tue Dec  1 06:51:10 PM UTC 2026
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+● unattended-upgrades.service - Unattended Upgrades Shutdown
+     Loaded: loaded (/usr/lib/systemd/system/unattended-upgrades.service; enabled; preset: enabled)
+     Active: active (running) since Tue 2026-12-01 16:22:53 UTC; 2h 28min ago
+   Main PID: 1097 (unattended-upgr)
+Dec 01 16:22:53 ubuntu-pm03-rebuild systemd[1]: Started unattended-upgrades.service - Unattended Upgrades Shutdown.
+
+=== Result ===
+Automatic package-list updates and unattended-upgrade installs both enabled (value "1").
+Service enabled on boot and active since shortly after OS install (16:22:53 UTC) —
+confirms it was already on by default on this Ubuntu Server 26.04 image; reconfigure
+step explicitly confirmed/re-asserted the "Yes" setting rather than changing it from off.

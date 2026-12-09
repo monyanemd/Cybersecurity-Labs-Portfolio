@@ -1,0 +1,34 @@
+=== Install auditd ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo apt install -y auditd
+sudo systemctl status auditd --no-pager
+Active: active (running) since Tue 2026-12-01 19:06:57 UTC
+Main PID: 21542 (auditd)
+Dec 01 19:06:57 ubuntu-pm03-rebuild auditd[21542]: Init complete, auditd ... (healthy startup)
+
+=== Add audit watch rule on client-data folder ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo auditctl -w /srv/clientdata -p rwxa -k clientdata_access
+sudo auditctl -l
+Tue Dec  1 07:07:46 PM UTC 2026
+Old style watch rules are slower (perf note only, not an error)
+-w /srv/clientdata -p rwxa -k clientdata_access
+
+=== Trigger and confirm detection ===
+denny@ubuntu-pm03-rebuild:~$ date -u
+sudo touch /srv/clientdata/audit_test.tmp
+sudo ausearch -k clientdata_access -ts recent | tail -20
+sudo rm /srv/clientdata/audit_test.tmp
+Tue Dec  1 07:08:16 PM UTC 2026
+----
+time->Tue Dec  1 19:08:17 2026
+type=PATH msg=audit(1796152097.066:290): item=1 name="/srv/clientdata/audit_test.tmp" inode=524297 dev=fc:00 mode=0100644 ouid=0 ogid=0 ... nametype=CREATE
+type=PATH msg=audit(1796152097.066:290): item=0 name="/srv/clientdata/" inode=524292 dev=fc:00 mode=040770 ouid=1001 ogid=1001 ... nametype=PARENT
+type=CWD msg=audit(1796152097.066:290): cwd="/home/denny"
+type=SYSCALL msg=audit(1796152097.066:290): arch=c000003e syscall=257 success=yes exit=3 ... comm="touch" exe="/usr/lib/cargo/bin/coreutils/touch" subj=unconfined key="clientdata_access"
+
+=== Result ===
+auditd installed, active, enabled on boot. Watch rule on /srv/clientdata (rwxa) confirmed
+working: test file creation (touch) correctly logged with key="clientdata_access", exact
+path, inode, owning UID/GID of the parent directory, and the responsible process (touch,
+pid 21710, auid 1000). Test file removed after verification (not left as evidence clutter).
